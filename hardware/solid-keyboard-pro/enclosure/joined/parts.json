@@ -75,5 +75,10 @@
     "cap-1u-side",
     "cap-1.75u",
     "cap-1u"
+  ],
+  "doors": [
+    "door-1",
+    "door-2",
+    "power-slider"
   ]
 }

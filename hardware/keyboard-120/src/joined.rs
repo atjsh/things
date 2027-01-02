@@ -1,14 +1,15 @@
-//! The caps of a keyboard in a few print files, see the crate `joined`.
+//! The caps, doors and sliders of a keyboard in a few print files, see the crate `joined`.
 use crate::{
     Design,
     case::{self, Unit},
+    check, frame,
     prints::shared_cap,
     stack::*,
 };
-use anyhow::Result;
-use cad::{M, block};
-use joined::{Group, Part, Under};
-use keyboard::joined::WIDEST;
+use anyhow::{Context, Result};
+use cad::{M, block, union};
+use joined::{Group, HIDDEN, Hold, Part, Under};
+use keyboard::{joined::WIDEST, prints::SLIDER};
 use rayon::prelude::*;
 use std::sync::Arc;
 
@@ -35,10 +36,47 @@ fn caps(u: &Unit) -> Result<Vec<(String, Arc<Part>)>> {
             travel: STROKE,
         };
         let inside = |[a, b]: [f64; 2]| (a + k.x - x).hypot(b + k.y - y) < RING;
-        let part = Part::find(name, q.translate(-k.x, -k.y, 0.), &k.edges, under, inside)?;
+        let part = Part::find(
+            name,
+            q.translate(-k.x, -k.y, 0.),
+            &k.edges,
+            under,
+            Hold::Middle,
+            inside,
+        )?;
         Ok((k.id.clone(), Arc::new(part)))
     };
     kinds.par_iter().map(one).collect()
+}
+
+fn doors(u: &Unit) -> Result<Vec<Arc<Part>>> {
+    let inside: Vec<M> = check::fixed(u)
+        .into_iter()
+        .filter(|p| !p.0.starts_with("door "))
+        .map(|p| p.1)
+        .collect();
+    let inside = frame().world(&union(&inside));
+    let one = |(cell, door): (&crate::Cell, &M)| {
+        let name = if cell.side < 0. {
+            "door-left"
+        } else {
+            "door-right"
+        };
+        Ok(Arc::new(Part::door(name, &frame().world(door), &inside)?))
+    };
+    u.site
+        .design
+        .cells()
+        .iter()
+        .zip(&u.doors)
+        .map(one)
+        .collect()
+}
+/// The slider, held behind its knob.
+fn slider() -> Result<Part> {
+    let q = case::slider(0.).rotate(90., 0., 0.);
+    let rear = q.bounding_box().context("no slider")?.max()[1];
+    Part::recessed(SLIDER, &q, None, [0., rear - 1.9], HIDDEN)
 }
 
 pub fn files(designs: &[&Design]) -> Result<Vec<Group>> {
@@ -47,5 +85,12 @@ pub fn files(designs: &[&Design]) -> Result<Vec<Group>> {
         .map(|d| case::build(d))
         .collect::<Result<Vec<_>>>()?;
     let keys = units.iter().map(caps).collect::<Result<Vec<_>>>()?;
-    joined::rows(keys.into_iter().flatten())
+    let mut files = joined::rows(keys.into_iter().flatten())?;
+    let doors = units.iter().map(doors).collect::<Result<Vec<_>>>()?;
+    let mut small: Vec<_> = doors.into_iter().flatten().collect();
+    if !small.is_empty() {
+        small.extend(std::iter::repeat_n(Arc::new(slider()?), units.len()));
+    }
+    files.extend(joined::small(vec![], small)?);
+    Ok(files)
 }

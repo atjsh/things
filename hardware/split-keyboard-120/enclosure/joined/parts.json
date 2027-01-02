@@ -76,5 +76,13 @@
     "right-cap-R36",
     "cap-1u",
     "right-cap-R34"
+  ],
+  "doors": [
+    "door-left",
+    "door-left",
+    "power-slider",
+    "power-slider",
+    "door-right",
+    "door-right"
   ]
 }

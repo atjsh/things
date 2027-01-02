@@ -76,5 +76,23 @@
     "cap-1.75u",
     "cap-1u",
     "cap-1u"
+  ],
+  "covers": [
+    "cover-L07",
+    "cover-L16",
+    "cover-L26",
+    "cover-1.5u-left",
+    "cover-1.5u-right",
+    "cover-R20",
+    "cover-R10",
+    "cover-R00"
+  ],
+  "doors": [
+    "left-door-1",
+    "left-door-2-x2",
+    "power-slider",
+    "power-slider",
+    "right-door-2",
+    "left-door-2-x2"
   ]
 }

@@ -7,9 +7,12 @@ mod holds;
 mod places;
 mod web;
 use anyhow::{Result, ensure};
-use cad::M;
+use cad::{M, union};
 use clap::{Parser, Subcommand};
-use keyboard::covers::BEAMS;
+use keyboard::{
+    covers::{self, BEAMS},
+    joined::Small,
+};
 use std::path::{Path, PathBuf};
 
 pub fn enclosure() -> PathBuf {
@@ -37,9 +40,9 @@ enum Job {
     Check,
     /// Check how it goes together, its screws, and the tables in ../manual.
     Assembly,
-    /// Regenerate the print files with several caps in one body.
+    /// Regenerate the print files with several small parts in one body.
     Joined,
-    /// Check these files: that the caps hold and come off by hand.
+    /// Check these files: that the parts hold and come off by hand.
     CheckJoined,
     /// Check the keycaps against the published deck and the covers.
     Caps,
@@ -74,6 +77,25 @@ fn keys() -> Result<Vec<keyboard::keys::Key>> {
     keyboard::keys::keys(enclosure().join("keys.csv"))
 }
 
+/// Caps, covers, doors and slider in a few files.
+fn joined_files() -> Result<Vec<joined::Group>> {
+    let (case, keys) = (case::case(), keys()?);
+    let solid = case::build(0.2, BEAMS[0].1)?;
+    let covers = keys.iter().filter(|k| k.cover());
+    let covers = covers.map(|k| (keyboard::prints::cover(k), k, covers::lid(k, None)));
+    let doors = solid.bays.iter().enumerate();
+    let doors = doors.map(|(i, bay)| (format!("door-{}", i + 1), bay));
+    let others = solid.others.iter().filter(|p| !p.0.starts_with("cover "));
+    let others: Vec<M> = others.map(|p| p.1.clone()).collect();
+    let small = Small {
+        case: &case,
+        covers: covers.collect(),
+        doors: doors.collect(),
+        inside: &(&solid.base + &solid.deck) + &union(&others),
+    };
+    keyboard::joined::files(&keys, &[small])
+}
+
 fn main() -> Result<()> {
     let args = Args::parse();
     if let Some(n) = args.jobs {
@@ -97,8 +119,8 @@ fn main() -> Result<()> {
         Job::Check => check::parts(),
         Job::Assembly => assembly::check(),
         Job::Caps => check::caps(),
-        Job::Joined => joined::write(ROOT, &keyboard::joined::files(&keys()?)?),
-        Job::CheckJoined => joined::check(ROOT, &keyboard::joined::files(&keys()?)?),
+        Job::Joined => joined::write(ROOT, &joined_files()?),
+        Job::CheckJoined => joined::check(ROOT, &joined_files()?),
         Job::Guide { exact } => {
             if exact {
                 cad::keep_exact();

@@ -66,7 +66,7 @@ fn hit(what: &str, a: &M, b: &M, most: f64) -> Option<String> {
     (v > most).then(|| format!("{what}: {v:.3} mm³ in common at {}", places(&common)))
 }
 
-fn parts(u: &Unit) -> Parts {
+pub(crate) fn parts(u: &Unit) -> Parts {
     let own = [
         ("base", u.base.clone()),
         ("deck", u.deck.clone()),

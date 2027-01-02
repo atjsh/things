@@ -5,8 +5,8 @@ mod group;
 mod map;
 mod part;
 use anyhow::{Context, Result, ensure};
-pub use group::Group;
-pub use part::{Part, REST, Under};
+pub use group::{Group, MOST};
+pub use part::{HIDDEN, Hold, Part, REST, Under, square};
 use rayon::prelude::*;
 use std::{
     collections::BTreeMap,
@@ -32,6 +32,24 @@ pub fn rows(parts: impl IntoIterator<Item = (String, Arc<Part>)>) -> Result<Vec<
     rows.par_iter()
         .map(|(name, parts)| Group::new(name, parts))
         .collect()
+}
+
+/// The other small prints of a keyboard: its covers, and its doors and sliders, in one file if it holds them all.
+pub fn small(covers: Vec<Arc<Part>>, doors: Vec<Arc<Part>>) -> Result<Vec<Group>> {
+    let files = match (covers.len(), doors.len()) {
+        (0, 0) => vec![],
+        (0, _) => vec![("doors", doors)],
+        (c, d) if c + d <= MOST => vec![("covers-doors", [covers, doors].concat())],
+        _ => vec![("covers", covers), ("doors", doors)],
+    };
+    files
+        .par_iter()
+        .map(|(name, parts)| Group::new(name, parts))
+        .collect()
+}
+/// How many of a print a keyboard needs: two of one with the end -x2 in its name.
+pub fn count(name: &str) -> usize {
+    if name.ends_with("-x2") { 2 } else { 1 }
 }
 
 fn path(root: &str, name: &str) -> PathBuf {

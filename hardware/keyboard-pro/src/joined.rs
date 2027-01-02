@@ -1,14 +1,17 @@
-//! The caps of a keyboard in a few print files, see the crate `joined`.
+//! The caps, doors and sliders of a keyboard in a few print files, see the crate `joined`.
 use crate::{
     Design,
     caps::{self, SLOTS},
-    case::GROW,
-    mx,
+    case::{self, GROW, Unit},
+    check, mx,
 };
 use anyhow::Result;
-use cad::{M, block};
-use joined::{Group, Part, REST, Under};
+use cad::{M, block, union};
+use joined::{Group, HIDDEN, Hold, Part, REST, Under};
+use keyboard::prints::SLIDER;
 use keycaps::Shape;
+use rayon::prelude::*;
+use std::sync::Arc;
 
 /// The neck stands on one quarter of the post of the stem. That ends a little higher and is filled out to a corner.
 fn cap(s: &Shape) -> Result<Part> {
@@ -38,7 +41,15 @@ fn cap(s: &Shape) -> Result<Part> {
         still: housing.translate(stem[0], stem[1], 0.),
         travel: mx::TRAVEL + 0.15,
     };
-    Part::at(&format!("cap-{}", s.name), solid, s.edges, under, at, face)
+    Part::at(
+        &format!("cap-{}", s.name),
+        solid,
+        s.edges,
+        under,
+        at,
+        face,
+        Hold::Middle,
+    )
 }
 
 pub fn files(designs: &[&Design]) -> Result<Vec<Group>> {
@@ -47,5 +58,41 @@ pub fn files(designs: &[&Design]) -> Result<Vec<Group>> {
         .map(|d| d.keys())
         .collect::<Result<Vec<_>>>()?;
     let keys: Vec<_> = keys.into_iter().flatten().collect();
-    keyboard::joined::rows(&keys, &caps::SHAPES, cap)
+    let mut files = keyboard::joined::rows(&keys, &caps::SHAPES, cap)?;
+    let units = designs
+        .par_iter()
+        .map(|d| case::build(d))
+        .collect::<Result<Vec<_>>>()?;
+    let small = units.iter().map(doors).collect::<Result<Vec<_>>>()?;
+    let sliders = units.iter().map(|u| Ok(Arc::new(slider(u)?)));
+    let mut small: Vec<_> = small.into_iter().flatten().collect();
+    small.extend(sliders.collect::<Result<Vec<_>>>()?);
+    files.extend(joined::small(vec![], small)?);
+    Ok(files)
+}
+
+/// The doors of one case, as many as it needs of each print.
+fn doors(u: &Unit) -> Result<Vec<Arc<Part>>> {
+    let frame = u.site.case.frame;
+    let inside: Vec<M> = check::parts(u)
+        .into_iter()
+        .filter(|p| p.0 != "doors")
+        .map(|p| p.1)
+        .collect();
+    let inside = frame.world(&union(&inside));
+    let mut all = vec![];
+    for (name, bay) in u.site.design.doors.iter().zip(&u.site.bays) {
+        if let Some(name) = name {
+            let name = format!("{}{name}", u.site.design.prefix);
+            let part = Arc::new(Part::door(&name, &frame.world(&bay.door), &inside)?);
+            all.extend(std::iter::repeat_n(part, joined::count(&name)));
+        }
+    }
+    Ok(all)
+}
+/// The slider, held behind its knob.
+fn slider(u: &Unit) -> Result<Part> {
+    let q = u.site.case.frame.to_floor(&u.slider).rotate(90., 0., 0.);
+    let at = [u.site.design.switch - 0.75, 0.2 - keyboard::PORT_Z];
+    Part::recessed(SLIDER, &q, None, at, HIDDEN)
 }

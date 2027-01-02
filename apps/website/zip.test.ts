@@ -114,7 +114,8 @@ for (const { slug, name } of downloads.filter(d => d.name.endsWith('-joined'))) 
   const base = existsSync(`../../hardware/${slug}/enclosure/joined`) ? slug : slug.replace(/-se$/, '');
   const path = `../../hardware/${base}/enclosure/joined`;
   const all = files(name);
-  const groups = JSON.parse(readFileSync(`${path}/parts.json`, 'utf8')) as Record<string, string[]>;
+  const list = JSON.parse(readFileSync(`${path}/parts.json`, 'utf8')) as Record<string, string[]>;
+  const groups = Object.fromEntries(Object.entries(list).filter(([group]) => group.startsWith('caps-')));
   const count = (files: string[]) => files.filter(file => /^(\w+-)?cap-/.test(file)).flatMap(file => {
     const [, cap, n = '1'] = file.match(/^(.+?)(?:-x(\d+))?\.stl$/)!;
     return Array<string>(Number(n)).fill(cap);

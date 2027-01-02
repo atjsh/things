@@ -6,6 +6,7 @@ mod guide;
 mod outlet;
 mod places;
 mod postures;
+mod small;
 mod web;
 use anyhow::Result;
 use clap::{Parser, Subcommand};
@@ -34,9 +35,9 @@ enum Job {
         /// Only this half.
         half: Option<Side>,
     },
-    /// Regenerate the print files with several caps in one body.
+    /// Regenerate the print files with several small parts in one body.
     Joined,
-    /// Check these files: that the caps hold and come off by hand.
+    /// Check these files: that the parts hold and come off by hand.
     CheckJoined,
     /// Check the keycaps against the published decks and covers.
     Caps,
@@ -63,8 +64,8 @@ fn main() -> Result<()> {
         Job::Prints => case::prints(&case::enclosure().join("stl")),
         Job::Check { half } => check::check(&half.map_or(vec![0, 1], |side| vec![side as usize])),
         Job::Caps => caps::check(),
-        Job::Joined => joined::write(ROOT, &keyboard::joined::files(&case::KEYS)?),
-        Job::CheckJoined => joined::check(ROOT, &keyboard::joined::files(&case::KEYS)?),
+        Job::Joined => joined::write(ROOT, &small::files()?),
+        Job::CheckJoined => joined::check(ROOT, &small::files()?),
         Job::Guide { exact } => {
             if exact {
                 cad::keep_exact();

@@ -1,8 +1,8 @@
 //! A small print that hangs on a neck in a place nobody sees, and the stops under it that carry it until it is
 //! turned off by hand.
 use crate::map::{Map, NONE, STEP};
-use anyhow::{Context, Result};
-use cad::{M, loft};
+use anyhow::{Context, Result, ensure};
+use cad::{M, block, loft};
 use rayon::prelude::*;
 use std::f64::consts::TAU;
 
@@ -17,6 +17,8 @@ const HEAD: [f64; 2] = [0.3, 0.2];
 const HIGH: f64 = FOOT[0] + LONG + HEAD[0];
 /// What stays at most under the part when it is taken off.
 pub const REST: f64 = 0.5;
+/// Depth of a recess that hides it.
+pub const HIDDEN: f64 = REST + 0.05;
 
 /// Air between the bars and the part, and round the neck.
 pub const AIR: f64 = 0.4;
@@ -27,6 +29,12 @@ pub const ARM: f64 = 2.0;
 /// A stop beside a hole in a wall is half as wide as this.
 const WIDE: f64 = 4.6;
 const STOP: f64 = 1.6;
+/// A stop begins at least so far from the middle of the neck, so that the two do not melt together.
+const BESIDE: f64 = NECK / 2. + TAPER + ROUND;
+/// Half the width of a bar under a neck.
+pub const UNDER: f64 = NECK / 2. + TAPER + FOOT[1] + 0.1;
+/// Air beside that bar, at least.
+pub const ASIDE: f64 = 0.3;
 /// Bars end so far inside a wall that is seen or touched.
 pub const INSIDE: f64 = 1.7;
 /// A part can be turned so far before it meets the bars, in degrees.
@@ -60,6 +68,21 @@ pub fn neck([x, y]: [f64; 2], face: f64, low: f64) -> M {
     // A little into the part, whose face may slope.
     rings.push((ring(radius(HIGH)), face + 0.2));
     loft(&rings).translate(x, y, 0.)
+}
+
+/// The bars end below this height, so that the whole thin stretch of a neck stands free.
+pub fn free(face: f64) -> f64 {
+    face - HEAD[0] - LONG
+}
+/// The bar under a neck is square. This is what it and its air take up at its place, under a face at this height.
+pub fn square([x, y]: [f64; 2], face: f64) -> M {
+    let h = UNDER + ASIDE;
+    block(x - h, x + h, y - h, y + h, face - HIGH - BAR, free(face))
+}
+/// The room round the thin stretch of a neck, which has to stay empty.
+pub fn thin([x, y]: [f64; 2], face: f64) -> M {
+    let r = NECK / 2. + TAPER + ROUND - 0.05;
+    M::cylinder(LONG, r, r, 24, false).translate(x, y, free(face) + 0.02)
 }
 
 /// The walls of a part: left, right, front, rear.
@@ -96,35 +119,59 @@ struct Below {
     wider: Vec<f64>,
     /// While it turns round its neck.
     swept: Vec<f64>,
+    hold: Hold,
+}
+
+/// Where the stops of a part may lie.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Hold {
+    /// In the middle of each side.
+    Middle,
+    /// There or beside the neck, for parts with something low in the middle.
+    Beside,
+    /// In the middle and as wide as can be, for even faces: they hold the corners too.
+    Wide,
 }
 
 /// A stop under a part.
 #[derive(Clone, Copy)]
 pub struct Stop {
-    /// Half its width, and from and to outward.
+    /// How far it lies beside the middle of the part, half its width, and from and to outward.
+    pub aside: f64,
     pub half: f64,
     pub from: f64,
     pub to: f64,
     pub top: f64,
 }
+impl Stop {
+    pub fn field(&self, side: usize) -> [f64; 4] {
+        beside(side, self.aside, self.half, self.from, self.to)
+    }
+}
 /// A field along one of the `WAYS`: half its width, from and to outward.
 pub fn field(side: usize, half: f64, from: f64, to: f64) -> [f64; 4] {
+    beside(side, 0., half, from, to)
+}
+/// The same, beside the middle.
+pub fn beside(side: usize, aside: f64, half: f64, from: f64, to: f64) -> [f64; 4] {
+    let [low, high] = [aside - half, aside + half];
     match side {
-        0 => [-to, -from, -half, half],
-        1 => [from, to, -half, half],
-        2 => [-half, half, -to, -from],
-        _ => [-half, half, from, to],
+        0 => [-to, -from, low, high],
+        1 => [from, to, low, high],
+        2 => [low, high, -to, -from],
+        _ => [low, high, from, to],
     }
 }
 
 impl Below {
-    fn new(solid: &M, reach: [f64; 4]) -> Self {
+    fn new(solid: &M, reach: [f64; 4], hold: Hold) -> Self {
         let map = Map::new(solid, (reach.into_iter().fold(0., f64::max) + 3.).ceil());
         let wider = map.wider();
         Self {
             map,
             wider,
             swept: vec![],
+            hold,
         }
     }
     fn swept(&self, at: [f64; 2]) -> Vec<f64> {
@@ -169,13 +216,29 @@ impl Below {
         let [u, v] = WAYS[side];
         let usual = if side < 2 { BAR } else { ARM } / 2.;
         let ends = (0..=((end - 2.4).max(0.) / STEP) as i32).map(|i| end - STEP * f64::from(i));
-        let all = [usual, WIDE]
+        let halves = match self.hold {
+            Hold::Wide => [WIDE; 2],
+            _ => [usual, WIDE],
+        };
+        let asides = match self.hold {
+            Hold::Beside => vec![0., at[usize::from(side < 2)]],
+            _ => vec![0.],
+        };
+        let near = u * at[0] + v * at[1] + BESIDE;
+        let all = halves
             .into_iter()
             .flat_map(|half| ends.clone().map(move |to| (half, to)));
-        let rate = |(half, to): (f64, f64)| {
-            let f = field(side, half, to - STOP, to);
+        let all = asides
+            .into_iter()
+            .flat_map(|aside| all.clone().map(move |(half, to)| (aside, half, to)));
+        let rate = |(aside, half, to): (f64, f64, f64)| {
+            let from = near.max(to - STOP);
+            if to - from < 0.3 {
+                return None;
+            }
+            let f = beside(side, aside, half, from, to);
             let top = self.top(swept, f);
-            if top > 50. || to - u * at[0] - v * at[1] < 1. {
+            if top > 50. {
                 return None;
             }
             let meets = self.meets(at, f, top);
@@ -185,8 +248,9 @@ impl Below {
             Some((
                 lean + 1e-4 * half,
                 Stop {
+                    aside,
                     half,
-                    from: to - STOP,
+                    from,
                     to,
                     top,
                 },
@@ -201,7 +265,7 @@ impl Below {
         let stops =
             (0..4).filter_map(|side| Some((side, self.stop(&swept, at, side, ends[side])?)));
         let meets: Vec<_> = stops
-            .flat_map(|(side, s)| self.meets(at, field(side, s.half, s.from, s.to), s.top))
+            .flat_map(|(side, s)| self.meets(at, s.field(side), s.top))
             .collect();
         lean(&meets)
     }
@@ -241,9 +305,10 @@ impl Part {
         under: Under,
         at: [f64; 2],
         face: f64,
+        hold: Hold,
     ) -> Result<Self> {
         let reach = reach(&solid)?;
-        let mut below = Below::new(&solid, reach);
+        let mut below = Below::new(&solid, reach, hold);
         below.swept = below.swept(at);
         Ok(Self {
             name: name.into(),
@@ -262,10 +327,11 @@ impl Part {
         solid: M,
         seen: &str,
         under: Under,
+        hold: Hold,
         allowed: impl Fn([f64; 2]) -> bool + Sync,
     ) -> Result<Self> {
         let reach = reach(&solid)?;
-        let below = Below::new(&solid, reach);
+        let below = Below::new(&solid, reach, hold);
         let map = &below.map;
         let still = Map::new(&under.still, map.half);
         let fits = |at: [f64; 2]| {
@@ -296,7 +362,60 @@ impl Part {
             .filter_map(rate)
             .min_by(|a, b| a.0.total_cmp(&b.0));
         let (_, at, face) = best.with_context(|| format!("{name}: no place for a neck"))?;
-        Self::at(name, solid, seen, under, at, face)
+        Self::at(name, solid, seen, under, at, face, hold)
+    }
+    /// A door that lies over `others` as in the keyboard, its outside down. The neck stands on its inside.
+    pub fn door(name: &str, door: &M, others: &M) -> Result<Self> {
+        let b = door.bounding_box().context("no door")?;
+        let ([x, y, low], [x2, y2, high]) = (b.min(), b.max());
+        let near = others ^ &block(x, x2, y, y2, low, high + 9.);
+        let turn = |q: &M| {
+            let q = q.translate(-(x + x2) / 2., -(y + y2) / 2., 0.);
+            q.rotate(180., 0., 0.)
+        };
+        let under = Under {
+            still: turn(&near),
+            travel: 0.,
+        };
+        Self::find(name, turn(door), "", under, Hold::Middle, |_| true)
+    }
+    /// With its neck in a recess, `deep`, of the face that lies down. Only the joined print has the recess. If nothing
+    /// stands still under the part, it is deeper than what stays.
+    pub fn recessed(
+        name: &str,
+        solid: &M,
+        still: Option<&M>,
+        at: [f64; 2],
+        deep: f64,
+    ) -> Result<Self> {
+        let b = solid.bounding_box().context("an empty part")?;
+        let middle = [0, 1].map(|i| (b.min()[i] + b.max()[i]) / 2.);
+        let lay = |q: &M| q.translate(-middle[0], -middle[1], -b.min()[2]);
+        let (solid, at) = (lay(solid), [0, 1].map(|i| at[i] - middle[i]));
+        let r = radius(HIGH) + 0.2;
+        let recess = |low: f64, high: f64| {
+            M::cylinder(high - low, r, r, 32, false).translate(at[0], at[1], low)
+        };
+        let over = (&solid ^ &recess(-99., 99.)).bounding_box();
+        let face = over.context("nothing over the neck")?.min()[2];
+        let cut = recess(face, face + deep);
+        let whole = (&solid ^ &cut).volume() / cut.volume();
+        ensure!(whole > 0.97, "{name}: no even face where the neck goes");
+        ensure!(
+            still.is_some() || deep > REST,
+            "{name}: what stays would stand out"
+        );
+        let under = Under {
+            still: still.map_or(M::empty(), lay),
+            travel: 0.,
+        };
+        let solid = &solid - &recess(face - 1., face + deep);
+        let hold = if still.is_some() {
+            Hold::Middle
+        } else {
+            Hold::Wide
+        };
+        Self::at(name, solid, "", under, at, face + deep, hold)
     }
     pub fn sees(&self, side: usize) -> bool {
         self.seen.contains(SIDES[side])
@@ -304,6 +423,10 @@ impl Part {
     /// How high a bar may stand in a field, so that the part keeps its air while it turns.
     pub fn top(&self, field: [f64; 4]) -> f64 {
         self.below.top(&self.below.swept, field)
+    }
+    /// The same for a part that does not turn.
+    pub fn still(&self, field: [f64; 4]) -> f64 {
+        self.below.top(&self.below.wider, field)
     }
     pub fn stop(&self, side: usize) -> Option<Stop> {
         let end = ends(&self.seen, self.reach)[side];

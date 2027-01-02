@@ -116,8 +116,8 @@ function prints(slug: string, way: Way) {
 function joined(slug: string) {
   const owner = [slug, slug.replace(/-se$/, '')].find(name => existsSync(`${root}hardware/${name}/enclosure/joined`));
   const all = folder(`hardware/${owner}/enclosure/joined`);
-  const { 'parts.json': list, ...files } = all;
-  const within: string[] = Object.values(JSON.parse(new TextDecoder().decode(list)) as Record<string, string[]>).flat();
+  const files = Object.fromEntries(Object.entries(all).filter(([name]) => name.startsWith('caps-')));
+  const within: string[] = Object.values(JSON.parse(new TextDecoder().decode(all['parts.json'])) as Record<string, string[]>).flat();
   for (const [name, stl] of Object.entries(prints(slug, 'sls'))) {
     const cap = name.match(/^((?:\w+-)?cap-.+?)(?:-x\d+)?\.stl$/)?.[1];
     if (cap && !within.includes(cap)) files[name] = stl as Uint8Array;

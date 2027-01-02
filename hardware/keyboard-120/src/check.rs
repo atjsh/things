@@ -46,7 +46,7 @@ fn hit(what: &str, a: &M, b: &M) -> Option<String> {
 }
 
 /// Everything but the caps.
-fn fixed(u: &Unit) -> Parts {
+pub(crate) fn fixed(u: &Unit) -> Parts {
     let feet = u.site.real().map(|k| {
         let [x, y] = u.site.design.dome(k);
         rod(x, y, FOOT.mm + 0.1, SHEET_TOP, SHEET_TOP + 1.2)

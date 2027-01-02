@@ -15,6 +15,10 @@ pub const MOST: usize = 10;
 const FREE: f64 = 24.;
 /// A part may lean this far before it stands on the bars. The weakest neck cracks at 5.3, a usual one at 12.
 const LEAN: f64 = 8.;
+/// The same for a part of less than `LIGHT` mm³. It is so short that it leans more before it meets a stop, but it takes
+/// about 7 N at its edge to bend the neck so far.
+const LIGHT: f64 = 200.;
+const LEAN_LIGHT: f64 = 14.;
 /// Air under what may stay on a part, at least.
 const AWAY: f64 = 0.15;
 
@@ -26,6 +30,8 @@ pub struct Group {
     pub body: M,
     solids: Vec<M>,
     frame: M,
+    /// The same without the necks.
+    bars: M,
     necks: Vec<[f64; 3]>,
 }
 
@@ -143,7 +149,21 @@ fn cross(p: &Put, next: [bool; 4], common: f64) -> Vec<M> {
         deep = deep.min(top - BAR);
         bars.push(bar(half, -h, to, top - BAR, top));
         if let Some(s) = stop {
-            bars.push(bar(s.half, s.from, s.to, top - BAR, s.top.max(top)));
+            if s.aside == 0. {
+                bars.push(bar(s.half, s.from, s.to, top - BAR, s.top.max(top)));
+            } else {
+                // It has its own arm from the neck.
+                let [u, v] = [0, 1].map(|i| part.at[i] * WAYS[own][i]);
+                let under = part.top(beside(own, s.aside, half, u + v, s.to));
+                let top = common.min(under);
+                let arm = |half: f64, from: f64, top: f64| {
+                    let aside = if p.turned { -s.aside } else { s.aside };
+                    let [a, b, c, d] = beside(side, aside, half, from, s.to);
+                    block(x + a, x + b, y + c, y + d, common - BAR, top)
+                };
+                bars.push(arm(half, u + v, top));
+                bars.push(arm(s.half, s.from, s.top.max(top)));
+            }
         }
         // The next part may have its bar at another height.
         if goes_on {
@@ -152,7 +172,7 @@ fn cross(p: &Put, next: [bool; 4], common: f64) -> Vec<M> {
     }
     bars.push(block(x - h, x + h, y - h, y + h, deep, common));
     let [u, v] = p.neck();
-    let foot = radius(0.) + 0.1;
+    let foot = UNDER;
     let to = |a: f64, b: f64, more: f64| (a - more).min(b - foot)..(a + more).max(b + foot);
     let (wide, long) = (to(x, u, 0.), to(y, v, h));
     bars.push(block(
@@ -174,7 +194,6 @@ fn cross(p: &Put, next: [bool; 4], common: f64) -> Vec<M> {
             common,
         ));
     }
-    bars.push(p.lay(&neck(part.at, part.face, common - BAR / 2.)));
     bars
 }
 
@@ -191,16 +210,11 @@ impl Group {
         let level = |p: &Part| {
             let end = |side: usize| p.reach[side] - if p.sees(side) { 2. * INSIDE } else { 0. };
             let along = p.top([-end(0), end(1), -h, h]);
-            along.min(p.top([-h, h, -end(2).min(3.), end(3).min(3.)]))
+            let across = p.top([-h, h, -end(2).min(3.), end(3).min(3.)]);
+            along.min(across).min(free(p.face))
         };
-        let common = parts.iter().map(|p| level(p)).fold(f64::MAX, f64::min);
-        let mut bars = vec![];
-        for row in &strips {
-            for (i, p) in row.iter().enumerate() {
-                bars.extend(cross(p, [i > 0, i + 1 < row.len(), false, false], common));
-            }
-        }
         // Two bars join the strips: the outermost that run under both.
+        let mut joints = vec![];
         if let [a, b] = &strips[..] {
             let under = |x: f64, r: &[Put]| x > r[0].at[0] - 6. && x < r[r.len() - 1].at[0] + 6.;
             let all = [(a, b), (b, a)].into_iter();
@@ -210,20 +224,45 @@ impl Group {
                 to > from,
                 "{name}: no place for the bars between the strips"
             );
-            for x in [from, to] {
-                bars.push(block(
-                    x - h,
-                    x + h,
-                    b[0].at[1],
-                    a[0].at[1],
-                    common - BAR,
-                    common,
-                ));
+            joints = vec![from, to];
+        }
+        let over = |p: &Put, inward: usize| {
+            let (s, side) = (if p.turned { -1. } else { 1. }, p.side(inward));
+            let tops = joints.iter().filter_map(|x| {
+                let u = s * (x - p.at[0]);
+                let [low, high] = [[-p.part.reach[2], 0.], [0., p.part.reach[3]]][side - 2];
+                let part = -p.part.reach[0] - h..p.part.reach[1] + h;
+                part.contains(&u)
+                    .then(|| p.part.still([u - h, u + h, low, high]))
+            });
+            tops.fold(f64::MAX, f64::min)
+        };
+        let common = parts.iter().map(|p| level(p)).fold(f64::MAX, f64::min);
+        let inward = strips.iter().zip([2, 3]);
+        let common = inward
+            .flat_map(|(row, side)| row.iter().map(move |p| (p, side)))
+            .map(|(p, side)| over(p, side))
+            .fold(common, f64::min);
+        let mut bars: Vec<(M, bool)> = vec![];
+        for row in &strips {
+            for (i, p) in row.iter().enumerate() {
+                let own = cross(p, [i > 0, i + 1 < row.len(), false, false], common);
+                bars.extend(own.into_iter().map(|q| (q, false)));
+                let neck = neck(p.part.at, p.part.face, common - BAR / 2.);
+                bars.push((p.lay(&neck), true));
+            }
+        }
+        if let [a, b] = &strips[..] {
+            for &x in &joints {
+                let (y, z) = (b[0].at[1], common - BAR);
+                let bar = block(x - h, x + h, y, a[0].at[1], z, common);
+                bars.push((bar, false));
             }
         }
         let all: Vec<_> = strips.iter().flatten().collect();
         let solids: Vec<M> = all.iter().map(|p| p.lay(&p.part.solid)).collect();
-        let frame = union(&bars);
+        let bare: Vec<M> = bars.iter().filter(|b| !b.1).map(|b| b.0.clone()).collect();
+        let frame = union(&bars.into_iter().map(|b| b.0).collect::<Vec<_>>());
         let body = &union(&solids) + &frame;
         let low = body.bounding_box().context("an empty file")?.min()[2];
         let place = |p: &&Put| {
@@ -236,6 +275,7 @@ impl Group {
             body: body.translate(0., 0., -low),
             solids,
             frame,
+            bars: union(&bare),
             necks: all.iter().map(place).collect(),
         })
     }
@@ -266,17 +306,30 @@ impl Group {
         let near = |i: usize| {
             let (q, label) = (&self.solids[i], &self.parts[i].name);
             let gap = self.others(i).min_gap(q, 1.);
-            ensure!(gap > AIR - 0.02, "{name}: a bar only {gap:.2} from {label}");
+            ensure!(
+                gap > ASIDE - 0.02,
+                "{name}: a bar only {gap:.2} from {label}"
+            );
+            let under = self.others(i).min_gap(&q.translate(0., 0., 0.02 - AIR), 1.);
+            ensure!(under > 0., "{name}: a bar too close under {label}");
+            let [x, y, face] = self.necks[i];
+            ensure!(
+                overlap(&thin([x, y], face), &self.bars) < 0.01,
+                "{name}: a bar at the neck of {label}"
+            );
             let meets = self.solids[..i].iter().any(|o| overlap(q, o) > 1e-6);
             ensure!(!meets, "{name}: {label} meets another part");
             Ok(())
         };
         (0..n).into_par_iter().try_for_each(near)?;
-        let lean = (0..n)
-            .into_par_iter()
-            .map(|i| self.lean(i))
-            .reduce(|| 0., f64::max);
-        ensure!(lean < LEAN, "{name}: a part leans by {lean:.1} degrees");
+        let leans: Vec<_> = (0..n).into_par_iter().map(|i| self.lean(i)).collect();
+        for (i, lean) in leans.iter().enumerate() {
+            let light = self.solids[i].volume() < LIGHT;
+            let most = if light { LEAN_LIGHT } else { LEAN };
+            let label = &self.parts[i].name;
+            ensure!(*lean < most, "{name}: {label} leans by {lean:.1} degrees");
+        }
+        let lean = leans.into_iter().fold(0., f64::max);
         let (turn, last) = self.free();
         ensure!(turn >= FREE, "{name}: {last} turns only by {turn} degrees");
         let air = self

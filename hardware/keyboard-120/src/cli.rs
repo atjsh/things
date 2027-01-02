@@ -23,9 +23,9 @@ struct Args {
 enum Job {
     /// Regenerate the published STL files.
     Prints,
-    /// Regenerate the print files with several caps in one body.
+    /// Regenerate the print files with several small parts in one body.
     Joined,
-    /// Check these files: that the caps hold and come off by hand.
+    /// Check these files: that the parts hold and come off by hand.
     CheckJoined,
     /// Check the print files, the room of all parts and how they go together.
     Check,
