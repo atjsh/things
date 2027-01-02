@@ -189,8 +189,7 @@ pub fn build(c: &Cap, f: &Fit) -> M {
     // Legs and hooks hang out of the skirt.
     q.add(&inner.trim_by_plane([0., 0., -1.], -(ledge - 0.9)));
     if c.bar {
-        let z = top - SAG;
-        q.add(&block(-2.45, 2.45, -5., -4.35, z - 0.1, z + 0.42));
+        q.add(&homing_bar(-4.675, top - SAG));
     }
     q.simplify(0.0005)
 }

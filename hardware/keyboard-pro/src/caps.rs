@@ -5,7 +5,7 @@ use crate::{
     mx::{self, PLATE, STEM, TRAVEL},
 };
 use anyhow::{Context, Result};
-use cad::{M, Shape as _, block, loft, rr, union};
+use cad::{M, Shape as _, block, homing_bar, loft, rr, union};
 use keyboard::{U, cyl, keys::Key, shell::NECK};
 pub use keycaps::{Shape, Top};
 
@@ -276,14 +276,7 @@ pub fn build(k: &Shape, slot: f64) -> M {
         ));
     }
     if k.top == Top::Bar {
-        q.add(&block(
-            -2.45,
-            2.45,
-            -5.2,
-            -4.55,
-            TOP - 1.0,
-            TOP - SAG + 0.42,
-        ));
+        q.add(&homing_bar(-4.875, TOP - SAG));
     }
     q
 }

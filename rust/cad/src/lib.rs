@@ -116,6 +116,11 @@ pub fn solid(vertices: &[[f64; 3]], faces: &[[u32; 3]]) -> M {
     let v: Vec<_> = vertices.iter().flatten().map(|&x| x as f32).collect();
     M::from_mesh_f32(&v, 3, faces.as_flattened()).expect("Invalid solid")
 }
+/// The bar to feel for on the caps of F and J, flat on top, 0.60 over the lowest line of the dish at the height
+/// `dish`. `y` is its middle.
+pub fn homing_bar(y: f64, dish: f64) -> M {
+    block(-2.45, 2.45, y - 0.40, y + 0.40, dish - 0.10, dish + 0.60)
+}
 /// The side faces between `rings` closed rings of `n` points that follow each other.
 pub fn sides(n: usize, rings: usize) -> impl Iterator<Item = [u32; 3]> {
     (0..rings - 1).flat_map(move |j| {
