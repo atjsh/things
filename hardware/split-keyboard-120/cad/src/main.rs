@@ -1,4 +1,4 @@
-//! cargo run --release -p split-keyboard-120-cad -- prints | check | boards | check-boards | web
+//! cargo run --release -p split-keyboard-120-cad -- prints | joined | check | check-joined | boards | check-boards | web
 use split_keyboard_120_cad::{left, right};
 
 fn main() -> anyhow::Result<()> {

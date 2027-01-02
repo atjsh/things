@@ -1,4 +1,4 @@
-//! cargo run --release -p solid-keyboard-pro-cad -- prints | check | boards | check-boards | web | guide
+//! cargo run --release -p solid-keyboard-pro-cad -- prints | joined | check | check-joined | boards | check-boards | web | guide
 mod design;
 
 fn main() -> anyhow::Result<()> {

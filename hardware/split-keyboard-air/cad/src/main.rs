@@ -1,4 +1,4 @@
-//! cargo run --release -p split-keyboard-air-cad -- prints | check | caps | guide | web
+//! cargo run --release -p split-keyboard-air-cad -- prints | joined | check | check-joined | caps | guide | web
 mod caps;
 mod case;
 mod check;
@@ -9,6 +9,8 @@ mod postures;
 mod web;
 use anyhow::Result;
 use clap::{Parser, Subcommand};
+
+const ROOT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
 
 #[derive(Parser)]
 struct Args {
@@ -32,6 +34,10 @@ enum Job {
         /// Only this half.
         half: Option<Side>,
     },
+    /// Regenerate the print files with several caps in one body.
+    Joined,
+    /// Check these files: that the caps hold and come off by hand.
+    CheckJoined,
     /// Check the keycaps against the published decks and covers.
     Caps,
     /// Prepare the drawings and 3D steps of the guides. Needs kicad-cli.
@@ -57,6 +63,8 @@ fn main() -> Result<()> {
         Job::Prints => case::prints(&case::enclosure().join("stl")),
         Job::Check { half } => check::check(&half.map_or(vec![0, 1], |side| vec![side as usize])),
         Job::Caps => caps::check(),
+        Job::Joined => joined::write(ROOT, &keyboard::joined::files(&case::KEYS)?),
+        Job::CheckJoined => joined::check(ROOT, &keyboard::joined::files(&case::KEYS)?),
         Job::Guide { exact } => {
             if exact {
                 cad::keep_exact();

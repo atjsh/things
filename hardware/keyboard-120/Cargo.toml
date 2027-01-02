@@ -12,6 +12,7 @@ glam.workspace = true
 rayon.workspace = true
 serde_json.workspace = true
 cad.workspace = true
+joined.workspace = true
 key-table.workspace = true
 keyboard.workspace = true
 keyboard-pro.workspace = true

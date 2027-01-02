@@ -13,5 +13,6 @@ key-table.workspace = true
 clap.workspace = true
 rayon.workspace = true
 cad.workspace = true
+joined.workspace = true
 keyboard.workspace = true
 keycaps.workspace = true

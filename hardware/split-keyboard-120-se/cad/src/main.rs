@@ -1,4 +1,4 @@
-//! cargo run --release -p split-keyboard-120-se-cad -- prints | check | boards | check-boards | web
+//! cargo run --release -p split-keyboard-120-se-cad -- prints | joined | check | check-joined | boards | check-boards | web
 //! Split Keyboard 120 on a cable. Keys, caps, wires and the cutting plan are those of Split Keyboard 120.
 use keyboard_120::{
     Design, Inside,

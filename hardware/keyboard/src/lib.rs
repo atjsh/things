@@ -6,6 +6,7 @@ pub mod board;
 pub mod covers;
 pub mod fasteners;
 pub mod guide;
+pub mod joined;
 pub mod keys;
 pub mod leads;
 pub mod moves;

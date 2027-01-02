@@ -10,6 +10,7 @@ clap.workspace = true
 rayon.workspace = true
 cad.workspace = true
 keycaps.workspace = true
+joined.workspace = true
 keyboard.workspace = true
 csv.workspace = true
 glam.workspace = true

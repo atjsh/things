@@ -1,0 +1,13 @@
+# The drawing of the joined keycaps in the assembly guides of all keyboards.
+# cargo run --release -p split-keyboard-pro-cad -- joined   writes its parts to var/manual/joined.glb
+# cargo run --release -p assembly-guide -- joined
+
+round = ["Cap/*", "Turned"]
+
+[[figure]]
+name = "turn"
+view = [-25, 45, 0]
+size = [520, 360]
+show = ["*"]
+hand = ["Turned"]
+arrow = [{ from = [61.6, -27.9, 11], around = [[58.6, -11.2, 11], [0, 0, 1], 75] }]

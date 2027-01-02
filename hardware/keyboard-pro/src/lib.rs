@@ -9,6 +9,7 @@ pub mod cli;
 #[path = "../../keyboard-se/grip.rs"]
 pub mod grip;
 pub mod guide;
+pub mod joined;
 pub mod mx;
 pub mod prints;
 pub mod seat;

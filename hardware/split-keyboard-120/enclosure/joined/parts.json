@@ -1,0 +1,80 @@
+{
+  "caps-front": [
+    "left-cap-L41",
+    "left-cap-L42",
+    "right-cap-R43",
+    "cap-1.5u"
+  ],
+  "caps-left-0": [
+    "cap-1u-corner-left",
+    "cap-1u-rear",
+    "cap-1u-rear",
+    "cap-1u-rear",
+    "cap-1u-rear",
+    "cap-1u-rear",
+    "cap-1u-rear"
+  ],
+  "caps-left-1": [
+    "cap-1.5u-left",
+    "cap-1u",
+    "cap-1u",
+    "cap-1u",
+    "cap-1u",
+    "cap-1u"
+  ],
+  "caps-left-2": [
+    "cap-1.75u-left",
+    "cap-1u",
+    "cap-1u",
+    "cap-1u",
+    "cap-1u-bar",
+    "cap-1u"
+  ],
+  "caps-left-3": [
+    "left-cap-L30",
+    "cap-1u",
+    "cap-1u-right",
+    "cap-1u",
+    "left-cap-L33",
+    "left-cap-L32"
+  ],
+  "caps-right-0": [
+    "cap-1u-rear",
+    "cap-1u-rear",
+    "cap-1u-rear",
+    "cap-1u-rear",
+    "cap-1u-corner-right",
+    "cap-1u-rear",
+    "cap-1u-rear",
+    "cap-1u-rear"
+  ],
+  "caps-right-1": [
+    "cap-1u",
+    "cap-1u",
+    "cap-1u",
+    "cap-1u",
+    "cap-1.5u-right",
+    "cap-1u",
+    "cap-1u",
+    "cap-1u"
+  ],
+  "caps-right-2": [
+    "cap-1u",
+    "cap-1u-bar",
+    "cap-1u",
+    "cap-1u",
+    "cap-2.25u-right",
+    "cap-1u",
+    "cap-1u"
+  ],
+  "caps-right-3": [
+    "cap-1u-left",
+    "cap-1u",
+    "cap-1u",
+    "right-cap-R33",
+    "right-cap-R37",
+    "right-cap-R36",
+    "cap-1u",
+    "right-cap-R34"
+  ]
+}

@@ -23,6 +23,10 @@ struct Args {
 enum Job {
     /// Regenerate the published STL files.
     Prints,
+    /// Regenerate the print files with several caps in one body.
+    Joined,
+    /// Check these files: that the caps hold and come off by hand.
+    CheckJoined,
     /// Check the print files, the room of all parts and how they go together.
     Check,
     /// Regenerate the KiCad files with the part lists and positions for JLCPCB. The tracks stay. Without --only
@@ -110,6 +114,13 @@ pub fn run(designs: &[Design]) -> Result<()> {
     let wanted = |d: &&Design| args.only.as_deref().is_none_or(|name| name == d.name);
     let designs: Vec<_> = designs.iter().filter(wanted).collect();
     ensure!(!designs.is_empty(), "no board of this name");
+    match args.job {
+        Job::Joined => return joined::write(designs[0].root, &crate::joined::files(&designs)?),
+        Job::CheckJoined => {
+            return joined::check(designs[0].root, &crate::joined::files(&designs)?);
+        }
+        _ => {}
+    }
     for design in designs {
         match &args.job {
             Job::Prints => prints::write(&prints::all(design, &case::build(design)?))?,
@@ -118,7 +129,7 @@ pub fn run(designs: &[Design]) -> Result<()> {
                 boards(&Board::read(design)?, tracks.clone(), router.clone())?
             }
             Job::CheckBoards => board::check::board(&Board::read(design)?)?,
-            Job::Web | Job::Guide { .. } => {}
+            _ => {}
         }
     }
     Ok(())

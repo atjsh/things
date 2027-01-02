@@ -11,6 +11,7 @@ pub mod check;
 pub mod cli;
 pub mod cut;
 mod guide;
+pub mod joined;
 pub mod key;
 pub mod measured;
 /// Ports of all wired keyboards.

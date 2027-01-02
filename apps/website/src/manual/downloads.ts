@@ -112,9 +112,23 @@ function prints(slug: string, way: Way) {
   return files;
 }
 
+/** The keycaps joined in groups, the ones too wide for that on their own. An SE keyboard with the same keycaps has the same files. */
+function joined(slug: string) {
+  const owner = [slug, slug.replace(/-se$/, '')].find(name => existsSync(`${root}hardware/${name}/enclosure/joined`));
+  const all = folder(`hardware/${owner}/enclosure/joined`);
+  const { 'parts.json': list, ...files } = all;
+  const within: string[] = Object.values(JSON.parse(new TextDecoder().decode(list)) as Record<string, string[]>).flat();
+  for (const [name, stl] of Object.entries(prints(slug, 'sls'))) {
+    const cap = name.match(/^((?:\w+-)?cap-.+?)(?:-x\d+)?\.stl$/)?.[1];
+    if (cap && !within.includes(cap)) files[name] = stl as Uint8Array;
+  }
+  return files;
+}
+
 /** The name of every download with what is in it. */
 export const downloads = Object.entries(products).flatMap(([slug, { board, firmware }]) => [
   ...(Array.isArray(board) ? ['sls'] as const : ['sls', 'mjf', 'fdm', 'resin'] as const).map(way => ({ slug, name: `${slug}-${way}`, files: () => prints(slug, way) })),
+  ...slug.includes('-keyboard-') ? [{ slug, name: `${slug}-joined`, files: () => joined(slug) }] : [],
   ...typeof board === 'string' ? [{ slug, name: `${slug}-board`, files: () => folder(`hardware/${board}/gerber`) }]
     : board.map(side => ({ slug, name: `${slug}${board.length === 1 ? '' : `-${side}`}-board`, files: () => order(slug, side) })),
   {

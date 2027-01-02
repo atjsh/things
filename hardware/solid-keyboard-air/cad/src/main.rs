@@ -1,4 +1,4 @@
-//! cargo run --release -p solid-keyboard-air-cad -- prints | check | assembly | caps | guide | web
+//! cargo run --release -p solid-keyboard-air-cad -- prints | joined | check | check-joined | assembly | caps | guide | web
 mod assembly;
 mod case;
 mod check;
@@ -19,6 +19,8 @@ pub fn stl(name: &str) -> PathBuf {
     enclosure().join("stl").join(format!("{name}.stl"))
 }
 
+const ROOT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
+
 #[derive(Parser)]
 struct Args {
     /// Limit parallel CAD jobs (default: available cores).
@@ -35,6 +37,10 @@ enum Job {
     Check,
     /// Check how it goes together, its screws, and the tables in ../manual.
     Assembly,
+    /// Regenerate the print files with several caps in one body.
+    Joined,
+    /// Check these files: that the caps hold and come off by hand.
+    CheckJoined,
     /// Check the keycaps against the published deck and the covers.
     Caps,
     /// Prepare the drawings and 3D steps of the guides. Needs kicad-cli.
@@ -64,6 +70,10 @@ pub fn prints() -> Result<Vec<(String, M)>> {
     Ok(out)
 }
 
+fn keys() -> Result<Vec<keyboard::keys::Key>> {
+    keyboard::keys::keys(enclosure().join("keys.csv"))
+}
+
 fn main() -> Result<()> {
     let args = Args::parse();
     if let Some(n) = args.jobs {
@@ -87,6 +97,8 @@ fn main() -> Result<()> {
         Job::Check => check::parts(),
         Job::Assembly => assembly::check(),
         Job::Caps => check::caps(),
+        Job::Joined => joined::write(ROOT, &keyboard::joined::files(&keys()?)?),
+        Job::CheckJoined => joined::check(ROOT, &keyboard::joined::files(&keys()?)?),
         Job::Guide { exact } => {
             if exact {
                 cad::keep_exact();

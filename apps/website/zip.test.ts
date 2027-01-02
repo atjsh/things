@@ -1,6 +1,6 @@
 // What is in the ZIPs of the prints.
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 import { unzipSync } from 'fflate';
 import { rows } from './src/manual/keymap.ts';
@@ -108,6 +108,25 @@ for (const { slug, name } of downloads.filter(d => /-120(-se)?-sls$/.test(d.name
     return Array(Number(count ?? 1)).fill(cap);
   });
   assert.deepEqual(prints.sort(), caps.map(row => row.file).sort());
+});
+
+for (const { slug, name } of downloads.filter(d => d.name.endsWith('-joined'))) test(`${slug}: joined keycaps`, () => {
+  const base = existsSync(`../../hardware/${slug}/enclosure/joined`) ? slug : slug.replace(/-se$/, '');
+  const path = `../../hardware/${base}/enclosure/joined`;
+  const all = files(name);
+  const groups = JSON.parse(readFileSync(`${path}/parts.json`, 'utf8')) as Record<string, string[]>;
+  const count = (files: string[]) => files.filter(file => /^(\w+-)?cap-/.test(file)).flatMap(file => {
+    const [, cap, n = '1'] = file.match(/^(.+?)(?:-x(\d+))?\.stl$/)!;
+    return Array<string>(Number(n)).fill(cap);
+  });
+  for (const [group, caps] of Object.entries(groups)) {
+    assert(caps.length <= 10, group);
+    assert.deepEqual(Buffer.from(all[`${group}.stl`]), readFileSync(`${path}/${group}.stl`));
+  }
+  // Together the same keycaps as the single files of the SLS prints.
+  const rest = Object.keys(all).filter(file => !(file.slice(0, -4) in groups));
+  assert.deepEqual([...Object.values(groups).flat(), ...count(rest)].sort(), count(Object.keys(files(`${slug}-sls`))).sort());
+  assert.equal(Object.keys(all).length, Object.keys(groups).length + rest.length);
 });
 
 // Without the keycaps, which have tests of their own.
