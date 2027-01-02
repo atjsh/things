@@ -112,11 +112,11 @@ function prints(slug: string, way: Way) {
   return files;
 }
 
-/** The keycaps joined in groups, the ones too wide for that on their own. An SE keyboard with the same keycaps has the same files. */
+/** The keycaps and the other small prints joined in groups, and the keycaps too wide for that on their own. An SE keyboard with the keycaps of another has only its keycaps. */
 function joined(slug: string) {
   const owner = [slug, slug.replace(/-se$/, '')].find(name => existsSync(`${root}hardware/${name}/enclosure/joined`));
   const all = folder(`hardware/${owner}/enclosure/joined`);
-  const files = Object.fromEntries(Object.entries(all).filter(([name]) => name.startsWith('caps-')));
+  const files = Object.fromEntries(Object.entries(all).filter(([name]) => name.endsWith('.stl') && (owner === slug || name.startsWith('caps-'))));
   const within: string[] = Object.values(JSON.parse(new TextDecoder().decode(all['parts.json'])) as Record<string, string[]>).flat();
   for (const [name, stl] of Object.entries(prints(slug, 'sls'))) {
     const cap = name.match(/^((?:\w+-)?cap-.+?)(?:-x\d+)?\.stl$/)?.[1];

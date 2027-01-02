@@ -1,5 +1,6 @@
 import Fdm from './trial-fdm.mdx';
 import Joined from './joined.mdx';
+import JoinedParts from './joined-parts.mdx';
 
 ### Choose the keycap files that fit
 
@@ -19,4 +20,4 @@ import Joined from './joined.mdx';
 2. All three must snap in, hold, and come off again. If the stabiliser does not go in, check that the gaps above the springs are open.
 3. Now print all other keycaps.
 
-<Joined slots />
+{props.small ? <JoinedParts slots small={props.small} /> : <Joined slots />}

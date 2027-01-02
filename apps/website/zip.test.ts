@@ -110,23 +110,26 @@ for (const { slug, name } of downloads.filter(d => /-120(-se)?-sls$/.test(d.name
   assert.deepEqual(prints.sort(), caps.map(row => row.file).sort());
 });
 
-for (const { slug, name } of downloads.filter(d => d.name.endsWith('-joined'))) test(`${slug}: joined keycaps`, () => {
+for (const { slug, name } of downloads.filter(d => d.name.endsWith('-joined'))) test(`${slug}: joined prints`, () => {
   const base = existsSync(`../../hardware/${slug}/enclosure/joined`) ? slug : slug.replace(/-se$/, '');
   const path = `../../hardware/${base}/enclosure/joined`;
   const all = files(name);
   const list = JSON.parse(readFileSync(`${path}/parts.json`, 'utf8')) as Record<string, string[]>;
-  const groups = Object.fromEntries(Object.entries(list).filter(([group]) => group.startsWith('caps-')));
-  const count = (files: string[]) => files.filter(file => /^(\w+-)?cap-/.test(file)).flatMap(file => {
+  const groups = Object.fromEntries(Object.entries(list).filter(([group]) => base === slug || group.startsWith('caps-')));
+  // The covers in the front corners are shared, and a single file has the name of their place.
+  const places: Record<string, string> = { 'cover-1.5u-left': 'cover-L40', 'cover-1.5u-right': 'cover-R44' };
+  const joined = Object.values(groups).flat().map(part => places[part] ?? part.replace(/-x\d+$/, ''));
+  const count = (files: string[]) => files.filter(file => /^(\w+-)?(cap-|cover-|door-|power-slider)/.test(file)).flatMap(file => {
     const [, cap, n = '1'] = file.match(/^(.+?)(?:-x(\d+))?\.stl$/)!;
     return Array<string>(Number(n)).fill(cap);
   });
-  for (const [group, caps] of Object.entries(groups)) {
-    assert(caps.length <= 10, group);
+  for (const [group, parts] of Object.entries(groups)) {
+    assert(parts.length <= 10, group);
     assert.deepEqual(Buffer.from(all[`${group}.stl`]), readFileSync(`${path}/${group}.stl`));
   }
-  // Together the same keycaps as the single files of the SLS prints.
+  // Together the same parts as the single files of the SLS prints.
   const rest = Object.keys(all).filter(file => !(file.slice(0, -4) in groups));
-  assert.deepEqual([...Object.values(groups).flat(), ...count(rest)].sort(), count(Object.keys(files(`${slug}-sls`))).sort());
+  assert.deepEqual([...joined, ...count(rest)].sort(), count(Object.keys(files(`${slug}-sls`))).sort());
   assert.equal(Object.keys(all).length, Object.keys(groups).length + rest.length);
 });
 

@@ -1,4 +1,5 @@
 import Joined from '../keyboard/joined.mdx';
+import JoinedParts from '../keyboard/joined-parts.mdx';
 
 ### Try two keycaps first
 
@@ -8,4 +9,4 @@ import Joined from '../keyboard/joined.mdx';
 2. Lay the dome on a table under the <kbd>F</kbd> guide and press the cap on. Then do the same at <kbd>Ctrl</kbd> with the wire and the wide cap.
 3. Press each cap by hand. It must slide freely and come back up by itself, the wide one also when pressed near its ends. If it sticks, brush the powder out of the guides.
 
-<Joined />
+{props.small ? <JoinedParts small={props.small} /> : <Joined />}

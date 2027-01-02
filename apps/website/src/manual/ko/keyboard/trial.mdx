@@ -1,5 +1,6 @@
 import Fdm from './trial-fdm.mdx';
 import Joined from './joined.mdx';
+import JoinedParts from './joined-parts.mdx';
 
 ### 맞는 키캡 파일 고르기
 
@@ -19,4 +20,4 @@ import Joined from './joined.mdx';
 2. 세 곳 모두 딸깍 끼워져 빠지지 않고, 당기면 다시 빠져야 합니다. 스태빌라이저가 들어가지 않으면 스프링 위의 틈이 비어 있는지 보세요.
 3. 이제 나머지 키캡을 모두 출력하세요.
 
-<Joined slots />
+{props.small ? <JoinedParts slots small={props.small} /> : <Joined slots />}
