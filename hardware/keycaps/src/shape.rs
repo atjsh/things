@@ -3,9 +3,11 @@
 //! Manifold joins shapes still in use as a whole, others by their pieces, which changes the
 //! triangles of the print files.
 use crate::{SEAT, SKIRT, SLOTS, Shape, Top, lips};
-use cad::{C, M, Shape as _, along_y, block, loft, rr, stabiliser::BEHIND, union};
+use cad::{C, M, Shape as _, along_y, block, homing_bar, loft, rr, stabiliser::BEHIND, union};
 
 const SHOULDER: f64 = 9.20;
+/// The lowest line of the dish.
+const DISH: f64 = 10.90;
 const GRIP: f64 = SLOTS[0].1 / 2.;
 const RELIEF: f64 = 0.17;
 /// Between the springs on an arm of the stabiliser, 1.00 wide.
@@ -65,7 +67,7 @@ fn outside(half: f64, edges: &str, flat: bool) -> M {
         taper.cut(
             &cylinder(60., r, r, 256)
                 .rotate(90., 0., 0.)
-                .translate(0., 30., 10.9 + r),
+                .translate(0., 30., DISH + r),
         );
     }
     let foot = &block(-half, half, -9., 9., 9.19, 9.80)
@@ -325,7 +327,7 @@ pub fn build(k: &Shape, slot: f64) -> M {
     let stem = stem(slot, &roots);
     q.add(&stem.translate(k.dx, k.dy, 0.));
     if k.top == Top::Bar {
-        q.add(&block(-2.45, 2.45, -5., -4.35, 10.8, 11.32));
+        q.add(&homing_bar(-4.675, DISH));
     }
     q = q.simplify(0.00001);
     q.add(&sockets(k));

@@ -38,12 +38,12 @@ const CASE: Grid = Grid {
 };
 /// The fork of the slider, as in the Air keyboards.
 const SLIDER: [usize; 3] = [0, 228, 171];
-/// The lips of the caps end in 0.96, the ridge on F and J is 0.65 wide.
+/// The lips of the caps end in 0.96, the ridge on F and J is 0.80 wide.
 const CAPS: Grid = Grid {
     least: 0.95,
     ..WALLS
 };
-const RIDGE: [usize; 3] = [0, 174, 0];
+const RIDGE: [usize; 3] = [0, 272, 0];
 
 /// Where two solids meet, the largest places first.
 fn places(hit: &M) -> String {
